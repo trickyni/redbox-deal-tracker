@@ -36,7 +36,7 @@ export function Header({
           <span>Filter</span>
         </button>
         {filterActive && (
-          <button className="btn subtle" onClick={onClearFilter}>
+          <button className="btn" onClick={onClearFilter}>
             Remove Filter
           </button>
         )}

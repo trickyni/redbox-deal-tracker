@@ -36,18 +36,23 @@ function statusRank(d: Deal): number {
 export function sortDeals(deals: Deal[], sort: SortState): Deal[] {
   const now = Date.now();
   const cmp = buildComparator(sort.key, now);
-  const active: Deal[] = [];
-  const inactive: Deal[] = [];
+  const active: Deal[] = []; // saleActive && !denied
+  const denied: Deal[] = []; // denied (any saleActive)
+  const inactive: Deal[] = []; // !saleActive && !denied
   for (const d of deals) {
-    (d.saleActive ? active : inactive).push(d);
+    if (d.status === 'denied') denied.push(d);
+    else if (d.saleActive) active.push(d);
+    else inactive.push(d);
   }
   active.sort(cmp);
+  denied.sort(cmp);
   inactive.sort(cmp);
   if (sort.dir === 'desc') {
     active.reverse();
+    denied.reverse();
     inactive.reverse();
   }
-  return [...active, ...inactive];
+  return [...active, ...denied, ...inactive];
 }
 
 export function filterDeals(deals: Deal[], filter: FilterState): Deal[] {
