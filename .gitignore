@@ -1,0 +1,10 @@
+./hours-tracking
+
+# Claude Code local config
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
