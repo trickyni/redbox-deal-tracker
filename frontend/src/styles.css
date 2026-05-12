@@ -1,7 +1,8 @@
 :root {
-  --red: #C8202F;
-  --red-dark: #9C1722;
-  --red-soft: #FCE8E6;
+  --red: #CA1F26;
+  --red-dark: #9E1318;
+  --red-soft: #FCEAEA;
+  --navy: #011F43;
   --bg: #F5F4F2;
   --surface: #FFFFFF;
   --surface-2: #FAF9F7;
@@ -51,6 +52,59 @@ a:hover {
   text-decoration: underline;
 }
 
+/* Top bar */
+.top-bar {
+  background: #404040;
+  width: 100%;
+}
+
+.top-bar-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 32px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.top-bar-logo {
+  height: 34px;
+  width: auto;
+  flex-shrink: 0;
+}
+
+.top-bar-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 48px;
+}
+
+.top-bar .btn {
+  background: white;
+  border-color: white;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.top-bar .btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--surface-2);
+  color: var(--text);
+}
+
+.top-bar .btn.primary {
+  background: var(--red);
+  border-color: var(--red);
+  color: white;
+}
+
+.top-bar .btn.primary:hover:not(:disabled) {
+  background: var(--red-dark);
+  border-color: var(--red-dark);
+}
+
 /* App shell */
 .app {
   max-width: 1280px;
@@ -60,18 +114,13 @@ a:hover {
 
 /* Header */
 .app-header {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-rows: auto auto;
-  gap: 16px 24px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   margin-bottom: 20px;
 }
 
-.header-left {
-  grid-column: 1;
-  grid-row: 1;
-}
+.header-left {}
 
 .app-title {
   margin: 0;
@@ -86,44 +135,6 @@ a:hover {
   font-size: 14px;
 }
 
-.brand-mark {
-  grid-column: 2;
-  grid-row: 1;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.brand-box {
-  width: 40px;
-  height: 40px;
-  background: var(--red);
-  color: white;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  border-radius: 8px;
-  box-shadow: var(--shadow);
-  letter-spacing: 0.05em;
-  font-size: 14px;
-}
-
-.brand-text {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.header-actions {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 4px;
-}
 
 /* Buttons */
 .btn {

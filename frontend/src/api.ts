@@ -51,6 +51,6 @@ export const api = {
 
   exportSheets: () =>
     fetch(`${BASE}/export/sheets`, { method: 'POST' }).then((r) =>
-      json<{ message: string; rows: number }>(r),
+      json<{ message: string; rows: number; sheetUrl: string }>(r),
     ),
 };

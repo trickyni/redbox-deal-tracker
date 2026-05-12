@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import { AddModal } from './components/AddModal';
 import { FilterModal } from './components/FilterModal';
 import { ScanModal } from './components/ScanModal';
+import { Filter, Plus, Search } from './components/icons';
 import { filterActive, filterDeals, sortDeals } from './util/sortFilter';
 import { api } from './api';
 
@@ -98,8 +99,9 @@ export default function App() {
   const onExportSheets = () => {
     setExportState('loading');
     api.exportSheets()
-      .then(() => {
+      .then((result) => {
         setExportState('success');
+        window.open(result.sheetUrl, '_blank', 'noopener,noreferrer');
         setTimeout(() => setExportState('idle'), 3000);
       })
       .catch(() => {
@@ -108,26 +110,58 @@ export default function App() {
       });
   };
 
+  const exportLabel =
+    exportState === 'loading' ? 'Exporting…' :
+    exportState === 'success' ? 'Exported!' :
+    exportState === 'error'   ? 'Export Failed' :
+    'Export to Google Sheets';
+
+  const topBar = (
+    <div className="top-bar">
+      <div className="top-bar-inner">
+        <img src="/redbox-logo.png" alt="Redbox Parcel" className="top-bar-logo" />
+        <nav className="top-bar-nav">
+          <button className="btn primary" onClick={onSearch} disabled={scanning}>
+            <Search />
+            <span>{scanning ? 'Scanning…' : 'Scan'}</span>
+          </button>
+          <button className="btn" onClick={() => setModal('filter')}>
+            <Filter />
+            <span>Filter</span>
+          </button>
+          {filterActive(filter) && (
+            <button className="btn" onClick={() => setFilter({ categories: new Set(), events: new Set() })}>
+              Remove Filter
+            </button>
+          )}
+          <button className="btn" onClick={() => setModal('add')}>
+            <Plus />
+            <span>Add</span>
+          </button>
+          <button className="btn primary" onClick={onExportSheets} disabled={exportState === 'loading'}>
+            {exportLabel}
+          </button>
+        </nav>
+      </div>
+    </div>
+  );
+
   if (loading) {
     return (
-      <div className="app" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', fontSize: '1.1rem', color: '#888' }}>
-        Loading…
-      </div>
+      <>
+        {topBar}
+        <div className="app" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh', fontSize: '1.1rem', color: '#888' }}>
+          Loading…
+        </div>
+      </>
     );
   }
 
   return (
+    <>
+    {topBar}
     <div className="app">
-      <Header
-        filterActive={filterActive(filter)}
-        scanning={scanning}
-        exportState={exportState}
-        onSearch={onSearch}
-        onOpenFilter={() => setModal('filter')}
-        onClearFilter={() => setFilter({ categories: new Set(), events: new Set() })}
-        onOpenAdd={() => setModal('add')}
-        onExportSheets={onExportSheets}
-      />
+      <Header />
 
       {filterActive(filter) && (
         <div className="filter-bar">
@@ -192,5 +226,6 @@ export default function App() {
       )}
       {scanning && <ScanModal onClose={handleScanComplete} />}
     </div>
+    </>
   );
 }
