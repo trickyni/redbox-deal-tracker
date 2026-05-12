@@ -34,12 +34,13 @@ export function DealsTable({
             <SortHeader label="Status" sortKey="status" sort={sort} onSort={onSort} />
             <SortHeader label="Event" sortKey="event" sort={sort} onSort={onSort} />
             <SortHeader label="Duration" sortKey="duration" sort={sort} onSort={onSort} />
+            <th className="col-last-scanned">Last Scanned</th>
           </tr>
         </thead>
         <tbody>
           {deals.length === 0 ? (
             <tr>
-              <td colSpan={6} className="empty">
+              <td colSpan={7} className="empty">
                 No websites match the current filter.
               </td>
             </tr>

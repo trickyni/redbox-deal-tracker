@@ -503,6 +503,19 @@ a:hover {
   color: var(--text-faint);
 }
 
+.muted-sm {
+  color: var(--text-muted);
+  font-size: 0.82em;
+}
+
+.col-last-scanned,
+.cell-last-scanned {
+  white-space: nowrap;
+  text-align: right;
+  padding-right: 16px;
+  min-width: 90px;
+}
+
 .empty {
   text-align: center !important;
   color: var(--text-muted);

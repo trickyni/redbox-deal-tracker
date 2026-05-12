@@ -2,6 +2,7 @@ import type { Deal } from '../types';
 import { EditableCell } from './EditableCell';
 import { Check, Cross, Warning } from './icons';
 import { formatDuration, formatRange } from '../util/format';
+import { formatRelativeTime } from '../util/time';
 
 interface Props {
   deal: Deal;
@@ -109,6 +110,10 @@ export function DealRow({ deal, onUpdate, onConfirm, onDeny, onFilterCategory, o
         ) : (
           <span className="muted">—</span>
         )}
+      </td>
+
+      <td className="cell-last-scanned">
+        <span className="muted-sm">{formatRelativeTime(deal.lastScanned)}</span>
       </td>
     </tr>
   );
