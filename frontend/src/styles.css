@@ -601,3 +601,44 @@ a:hover {
   color: var(--text-muted);
   flex: 1;
 }
+
+/* ── Scan modal ─────────────────────────────────────────────── */
+.scan-elapsed {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.scan-log-scroll {
+  height: 300px;
+  overflow-y: auto;
+  background: #111;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-family: monospace;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.log-entry {
+  color: #d4d4d4;
+}
+
+.log-entry.error {
+  color: #f87171;
+}
+
+.log-entry.warn {
+  color: #fbbf24;
+}
+
+.log-source {
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.scan-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}

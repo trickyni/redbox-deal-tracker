@@ -3,22 +3,30 @@ import { Filter, Plus, Search } from './icons';
 interface Props {
   filterActive: boolean;
   scanning: boolean;
+  exportState: 'idle' | 'loading' | 'success' | 'error';
   onSearch: () => void;
   onOpenFilter: () => void;
   onClearFilter: () => void;
   onOpenAdd: () => void;
-  onOpenReport: () => void;
+  onExportSheets: () => void;
 }
 
 export function Header({
   filterActive,
   scanning,
+  exportState,
   onSearch,
   onOpenFilter,
   onClearFilter,
   onOpenAdd,
-  onOpenReport,
+  onExportSheets,
 }: Props) {
+  const exportLabel =
+    exportState === 'loading' ? 'Exporting…' :
+    exportState === 'success' ? 'Exported!' :
+    exportState === 'error'   ? 'Export Failed' :
+    'Export to Google Sheets';
+
   return (
     <header className="app-header">
       <div className="header-left">
@@ -29,7 +37,7 @@ export function Header({
       <div className="header-actions">
         <button className="btn primary" onClick={onSearch} disabled={scanning}>
           <Search />
-          <span>{scanning ? 'Scanning…' : 'Search'}</span>
+          <span>{scanning ? 'Scanning…' : 'Scan'}</span>
         </button>
         <button className="btn" onClick={onOpenFilter}>
           <Filter />
@@ -44,8 +52,12 @@ export function Header({
           <Plus />
           <span>Add</span>
         </button>
-        <button className="btn primary" onClick={onOpenReport}>
-          Create Report
+        <button
+          className="btn primary"
+          onClick={onExportSheets}
+          disabled={exportState === 'loading'}
+        >
+          {exportLabel}
         </button>
       </div>
 

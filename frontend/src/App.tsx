@@ -1,33 +1,39 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Deal, FilterState, SortKey, SortState } from './types';
-import { mockDeals } from './data/mockDeals';
 import { DealsTable } from './components/DealsTable';
 import { Header } from './components/Header';
 import { AddModal } from './components/AddModal';
 import { FilterModal } from './components/FilterModal';
-import { ReportModal } from './components/ReportModal';
+import { ScanModal } from './components/ScanModal';
 import { filterActive, filterDeals, sortDeals } from './util/sortFilter';
+import { api } from './api';
 
-type ModalKey = 'add' | 'filter' | 'report' | null;
+type ModalKey = 'add' | 'filter' | null;
 
 const DEFAULT_SORT: SortState = { key: 'status', dir: 'asc' };
 
 export default function App() {
-  const [deals, setDeals] = useState<Deal[]>(mockDeals);
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [loading, setLoading] = useState(true);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const [filter, setFilter] = useState<FilterState>({ categories: new Set(), events: new Set() });
   const [modal, setModal] = useState<ModalKey>(null);
   const [scanning, setScanning] = useState(false);
+  const [exportState, setExportState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+
+  useEffect(() => {
+    api.getSites()
+      .then(setDeals)
+      .catch((e) => console.error('Failed to load sites:', e))
+      .finally(() => setLoading(false));
+  }, []);
 
   const allCategories = useMemo(
     () => Array.from(new Set(deals.map((d) => d.category))).sort(),
     [deals],
   );
   const allEvents = useMemo(
-    () =>
-      Array.from(
-        new Set(deals.map((d) => d.event).filter((e): e is string => !!e)),
-      ).sort(),
+    () => Array.from(new Set(deals.map((d) => d.event).filter((e): e is string => !!e))).sort(),
     [deals],
   );
 
@@ -41,74 +47,86 @@ export default function App() {
 
   const updateDeal = (id: string, patch: Partial<Deal>) => {
     setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+    api.updateDeal(id, patch)
+      .then((updated) => setDeals((prev) => prev.map((d) => (d.id === id ? updated : d))))
+      .catch(() => api.getSites().then(setDeals));
   };
 
   const confirmDeal = (id: string) => {
-    setDeals((prev) =>
-      prev.map((d) =>
-        d.id === id
-          ? { ...d, status: d.status === 'confirmed' ? 'unverified' : 'confirmed' }
-          : d,
-      ),
-    );
+    const current = deals.find((d) => d.id === id);
+    if (!current) return;
+    const next = current.status === 'confirmed' ? 'unverified' : 'confirmed';
+    setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, status: next } : d)));
+    api.confirmDeal(id)
+      .then((updated) => setDeals((prev) => prev.map((d) => (d.id === id ? updated : d))))
+      .catch(() => api.getSites().then(setDeals));
   };
 
   const denyDeal = (id: string) => {
-    setDeals((prev) =>
-      prev.map((d) =>
-        d.id === id ? { ...d, status: d.status === 'denied' ? 'unverified' : 'denied' } : d,
-      ),
-    );
+    const current = deals.find((d) => d.id === id);
+    if (!current) return;
+    const next = current.status === 'denied' ? 'unverified' : 'denied';
+    setDeals((prev) => prev.map((d) => (d.id === id ? { ...d, status: next } : d)));
+    api.denyDeal(id)
+      .then((updated) => setDeals((prev) => prev.map((d) => (d.id === id ? updated : d))))
+      .catch(() => api.getSites().then(setDeals));
   };
 
-  const filterByCategory = (category: string) => {
+  const filterByCategory = (category: string) =>
     setFilter({ categories: new Set([category]), events: new Set() });
-  };
-  const filterByEvent = (event: string) => {
+
+  const filterByEvent = (event: string) =>
     setFilter({ categories: new Set(), events: new Set([event]) });
-  };
 
   const onSearch = () => {
     if (scanning) return;
     setScanning(true);
-    // Demo placeholder — real backend will rescan unverified/denied/inactive sites.
-    setTimeout(() => {
-      setDeals((prev) =>
-        prev.map((d) =>
-          d.status === 'denied' ? { ...d, status: 'unverified' } : d,
-        ),
-      );
-      setScanning(false);
-    }, 1400);
+    api.triggerScan().catch(console.error);
+  };
+
+  const handleScanComplete = () => {
+    setScanning(false);
+    api.getSites().then(setDeals).catch(console.error);
   };
 
   const onAdd = ({ name, url, category }: { name: string; url: string; category: string }) => {
-    setDeals((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        name,
-        url,
-        category,
-        saleActive: false,
-        event: null,
-        startTime: null,
-        endTime: null,
-        status: 'unverified',
-      },
-    ]);
+    api.addSite({ name, url, category })
+      .then((newDeal) => setDeals((prev) => [...prev, newDeal]))
+      .catch((e) => console.error('Failed to add site:', e));
   };
+
+  const onExportSheets = () => {
+    setExportState('loading');
+    api.exportSheets()
+      .then(() => {
+        setExportState('success');
+        setTimeout(() => setExportState('idle'), 3000);
+      })
+      .catch(() => {
+        setExportState('error');
+        setTimeout(() => setExportState('idle'), 4000);
+      });
+  };
+
+  if (loading) {
+    return (
+      <div className="app" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', fontSize: '1.1rem', color: '#888' }}>
+        Loading…
+      </div>
+    );
+  }
 
   return (
     <div className="app">
       <Header
         filterActive={filterActive(filter)}
         scanning={scanning}
+        exportState={exportState}
         onSearch={onSearch}
         onOpenFilter={() => setModal('filter')}
         onClearFilter={() => setFilter({ categories: new Set(), events: new Set() })}
         onOpenAdd={() => setModal('add')}
-        onOpenReport={() => setModal('report')}
+        onExportSheets={onExportSheets}
       />
 
       {filterActive(filter) && (
@@ -124,9 +142,7 @@ export default function App() {
                   setFilter({ ...filter, categories: next });
                 }}
                 aria-label={`Remove ${c} filter`}
-              >
-                ✕
-              </button>
+              >✕</button>
             </span>
           ))}
           {[...filter.events].map((e) => (
@@ -139,9 +155,7 @@ export default function App() {
                   setFilter({ ...filter, events: next });
                 }}
                 aria-label={`Remove ${e} filter`}
-              >
-                ✕
-              </button>
+              >✕</button>
             </span>
           ))}
         </div>
@@ -164,7 +178,7 @@ export default function App() {
         <AddModal
           knownCategories={allCategories}
           onClose={() => setModal(null)}
-          onAdd={onAdd}
+          onAdd={(data) => { onAdd(data); setModal(null); }}
         />
       )}
       {modal === 'filter' && (
@@ -173,13 +187,10 @@ export default function App() {
           allCategories={allCategories}
           allEvents={allEvents}
           onClose={() => setModal(null)}
-          onApply={(next) => {
-            setFilter(next);
-            setModal(null);
-          }}
+          onApply={(next) => { setFilter(next); setModal(null); }}
         />
       )}
-      {modal === 'report' && <ReportModal deals={deals} onClose={() => setModal(null)} />}
+      {scanning && <ScanModal onClose={handleScanComplete} />}
     </div>
   );
 }
