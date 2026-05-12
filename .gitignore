@@ -1,5 +1,9 @@
 ./hours-tracking
 
+# Environment variables
+.env
+**/.env
+
 # Claude Code local config
 .claude/settings.local.json
 
