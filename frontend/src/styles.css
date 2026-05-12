@@ -339,9 +339,13 @@ a:hover {
 
 /* Confirm/Deny */
 .confirm-deny-cell {
-  display: flex;
-  gap: 6px;
   padding: 14px 12px !important;
+}
+
+.confirm-deny-inner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .icon-btn {
@@ -387,7 +391,7 @@ a:hover {
 }
 
 /* Cell styling */
-.cell-name {
+.cell-name-inner {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -436,6 +440,42 @@ a:hover {
 .status-pill.no {
   background: var(--border);
   color: var(--text-muted);
+}
+
+.confidence-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 6px;
+  vertical-align: middle;
+  cursor: default;
+}
+
+.confidence-badge.medium {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+.confidence-badge.low {
+  background: #FEE2E2;
+  color: #991B1B;
+}
+
+.upcoming-tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: #EFF6FF;
+  color: #1D4ED8;
 }
 
 .duration-remaining {

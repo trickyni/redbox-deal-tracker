@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS deals (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS confidence TEXT
+  CHECK (confidence IN ('high', 'medium', 'low'));
+ALTER TABLE deals ADD COLUMN IF NOT EXISTS upcoming BOOLEAN NOT NULL DEFAULT false;
+
 CREATE TABLE IF NOT EXISTS scan_logs (
   id BIGSERIAL PRIMARY KEY,
   session_id UUID NOT NULL,

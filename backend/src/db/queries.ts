@@ -14,6 +14,8 @@ export interface DealRow {
   status: RowStatus;
   errorMessage: string | null;
   denialNotes: string | null;
+  confidence: 'high' | 'medium' | 'low' | null;
+  upcoming: boolean;
   lastScanned: string | null;
 }
 
@@ -30,6 +32,8 @@ function rowToDeal(r: Record<string, unknown>): DealRow {
     status: ((r.status as string) ?? 'unverified') as RowStatus,
     errorMessage: (r.error_message as string) ?? null,
     denialNotes: (r.denial_notes as string) ?? null,
+    confidence: (r.confidence as 'high' | 'medium' | 'low') ?? null,
+    upcoming: (r.upcoming as boolean) ?? false,
     lastScanned: r.scanned_at ? new Date(r.scanned_at as string).toISOString() : null,
   };
 }
@@ -48,6 +52,8 @@ export async function getAllDeals(): Promise<DealRow[]> {
       COALESCE(d.status, 'unverified') AS status,
       d.error_message,
       d.denial_notes,
+      d.confidence,
+      COALESCE(d.upcoming, false) AS upcoming,
       d.scanned_at
     FROM sites s
     LEFT JOIN deals d ON d.site_id = s.id
@@ -71,6 +77,8 @@ export async function getDealById(siteId: string): Promise<DealRow | null> {
       COALESCE(d.status, 'unverified') AS status,
       d.error_message,
       d.denial_notes,
+      d.confidence,
+      COALESCE(d.upcoming, false) AS upcoming,
       d.scanned_at
     FROM sites s
     LEFT JOIN deals d ON d.site_id = s.id
@@ -237,12 +245,14 @@ export async function upsertDealFromScan(
     endTime: string | null;
     status: RowStatus;
     errorMessage?: string | null;
+    confidence?: 'high' | 'medium' | 'low' | null;
+    upcoming?: boolean;
   },
 ): Promise<void> {
   await pool.query(
     `
-    INSERT INTO deals (site_id, sale_active, event, start_time, end_time, status, error_message, scanned_at, denial_notes)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, now(), NULL)
+    INSERT INTO deals (site_id, sale_active, event, start_time, end_time, status, error_message, confidence, upcoming, scanned_at, denial_notes)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), NULL)
     ON CONFLICT (site_id) DO UPDATE SET
       sale_active    = EXCLUDED.sale_active,
       event          = EXCLUDED.event,
@@ -250,6 +260,8 @@ export async function upsertDealFromScan(
       end_time       = EXCLUDED.end_time,
       status         = EXCLUDED.status,
       error_message  = EXCLUDED.error_message,
+      confidence     = EXCLUDED.confidence,
+      upcoming       = EXCLUDED.upcoming,
       scanned_at     = now(),
       denial_notes   = NULL,
       updated_at     = now()
@@ -262,6 +274,8 @@ export async function upsertDealFromScan(
       data.endTime,
       data.status,
       data.errorMessage ?? null,
+      data.confidence ?? null,
+      data.upcoming ?? false,
     ],
   );
 }

@@ -5,12 +5,21 @@ const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 const SYSTEM_PROMPT = `You are a sale detection assistant. Given the text content of a retail website's front page, determine if there is currently an active sale, discount, or promotional event.
 
-Look for: sale banners, countdown timers, promotional headings, discount codes, "% off" announcements, free shipping offers, and seasonal sale events.
+Look for: sale banners, countdown timers, promotional headings, discount codes, and "% off" announcements tied to a specific limited-time promotion.
 
-Do NOT flag a generic "sale" or "deals" section/page as an active sale event — only flag promotions with a specific named event or a clearly limited-time discount with a defined scope or end date.
-Exclude welcome deals, first-purchase discounts, credit card sign-up offers, referral bonuses, and new membership discounts. Only flag limited-time sale events open to all customers.
+To flag sale_active as true, the page must show at least ONE of: a named sale event (e.g. "Black Friday Sale"), a countdown timer, an explicit end date, or a % off discount that is clearly time-limited (not a standing everyday price).
 
-Use the report_sale_info tool to report your findings. If a sale has already ended or hasn't started yet, set sale_active to false. Always call the tool.`;
+Do NOT flag:
+- Permanent clearance sections or standing "Sale" category pages — only time-limited promotional events qualify.
+- Navigation menu items such as "Sale", "Deals", or "Offers" — these are permanent site sections, not events.
+- Free shipping promotions of any kind — neither permanent nor limited-time free shipping qualifies as a sale event.
+- Welcome deals, first-purchase discounts, credit card sign-up offers, referral bonuses, and new membership discounts.
+- Membership or loyalty club discounts — any promotion that requires a membership card, club card, loyalty card, store card, rewards account, or subscription to access. Only flag sales open to all customers without any membership requirement.
+- Expired promotions — if the end date has already passed based on today's date, set sale_active to false and upcoming to false.
+
+For sales that have not yet started: set sale_active to false and upcoming to true. Report their start and end dates if shown on the page.
+
+Use the report_sale_info tool to report your findings. Always call the tool.`;
 
 // cache_control on the last tool marks everything before it (tools + system prompt)
 // as a stable cacheable prefix. The SDK type doesn't expose cache_control on Tool,
@@ -40,17 +49,29 @@ const SALE_TOOL = {
         description:
           'ISO 8601 end date/time of the sale if explicitly shown on the page. Omit if not found.',
       },
+      upcoming: {
+        type: 'boolean',
+        description: 'True if a sale has been announced but has not yet started. Set sale_active to false when upcoming is true.',
+      },
+      confidence: {
+        type: 'string',
+        enum: ['high', 'medium', 'low'],
+        description:
+          "Your confidence that sale_active is correct. 'high' = clear evidence (explicit sale banner, countdown timer, or dated discount). 'medium' = probable but some ambiguity (e.g. % off but no explicit event name or end date). 'low' = weak or mixed signals.",
+      },
     },
-    required: ['sale_active'],
+    required: ['sale_active', 'confidence'],
   },
   cache_control: { type: 'ephemeral' },
 } as Anthropic.Messages.Tool;
 
 export interface ParseResult {
   saleActive: boolean;
+  upcoming: boolean;
   event: string | null;
   startTime: string | null;
   endTime: string | null;
+  confidence: 'high' | 'medium' | 'low';
   durationMs: number;
   usage: {
     inputTokens: number;
@@ -80,9 +101,12 @@ export async function parseHTML(
   const truncated = content.length > MAX_CONTENT_CHARS
     ? content.slice(0, MAX_CONTENT_CHARS)
     : content;
-  const userContent = wasDenied
-    ? `NOTE: A previous scan of this site was marked incorrect by the user. Please examine the content extra carefully for any sale indicators.\n\nContent from ${url}:\n\n${truncated}`
-    : `Content from ${url}:\n\n${truncated}`;
+  const today = new Date().toISOString().slice(0, 10);
+  const dateLine = `Today's date: ${today}.`;
+  const deniedNote = wasDenied
+    ? 'NOTE: A previous scan of this site was marked incorrect by the user. Please examine the content extra carefully.\n\n'
+    : '';
+  const userContent = `${deniedNote}${dateLine}\n\nContent from ${url}:\n\n${truncated}`;
 
   const t0 = Date.now();
   const response = await client.messages.create({
@@ -105,16 +129,20 @@ export async function parseHTML(
 
   const input = toolUse.input as {
     sale_active: boolean;
+    upcoming?: boolean;
     event?: string;
     start_time?: string;
     end_time?: string;
+    confidence: 'high' | 'medium' | 'low';
   };
 
   return {
     saleActive: input.sale_active,
+    upcoming: input.upcoming ?? false,
     event: input.event ?? null,
     startTime: safeTimestamp(input.start_time),
     endTime: safeTimestamp(input.end_time),
+    confidence: input.confidence,
     durationMs,
     usage: {
       inputTokens: response.usage.input_tokens,

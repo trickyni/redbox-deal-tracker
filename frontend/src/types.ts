@@ -11,6 +11,8 @@ export interface Deal {
   endTime: string | null;
   status: RowStatus;
   errorMessage?: string;
+  confidence?: 'high' | 'medium' | 'low' | null;
+  upcoming?: boolean;
   lastScanned?: string;
 }
 

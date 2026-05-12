@@ -30,23 +30,25 @@ export function DealRow({ deal, onUpdate, onConfirm, onDeny, onFilterCategory, o
   return (
     <tr className={rowClass}>
       <td className="confirm-deny-cell">
-        <button
-          className={`icon-btn confirm ${isConfirmed ? 'on' : ''}`}
-          onClick={() => onConfirm(deal.id)}
-          disabled={isDenied}
-          aria-label="Confirm row"
-          title="Confirm — lock this row"
-        >
-          <Check />
-        </button>
-        <button
-          className={`icon-btn deny ${isDenied ? 'on' : ''}`}
-          onClick={() => onDeny(deal.id)}
-          aria-label="Deny row"
-          title="Deny — flag for rescan"
-        >
-          <Cross />
-        </button>
+        <div className="confirm-deny-inner">
+          <button
+            className={`icon-btn confirm ${isConfirmed ? 'on' : ''}`}
+            onClick={() => onConfirm(deal.id)}
+            disabled={isDenied}
+            aria-label="Confirm row"
+            title="Confirm — lock this row"
+          >
+            <Check />
+          </button>
+          <button
+            className={`icon-btn deny ${isDenied ? 'on' : ''}`}
+            onClick={() => onDeny(deal.id)}
+            aria-label="Deny row"
+            title="Deny — flag for rescan"
+          >
+            <Cross />
+          </button>
+        </div>
       </td>
 
       <EditableCell
@@ -57,20 +59,30 @@ export function DealRow({ deal, onUpdate, onConfirm, onDeny, onFilterCategory, o
       />
 
       <td className="cell-name">
-        <a href={deal.url} target="_blank" rel="noreferrer" className="site-link">
-          {deal.name}
-        </a>
-        {isError && (
-          <span className="error-flag" title={deal.errorMessage ?? 'Error'}>
-            <Warning />
-          </span>
-        )}
+        <div className="cell-name-inner">
+          <a href={deal.url} target="_blank" rel="noreferrer" className="site-link">
+            {deal.name}
+          </a>
+          {isError && (
+            <span className="error-flag" title={deal.errorMessage ?? 'Error'}>
+              <Warning />
+            </span>
+          )}
+        </div>
       </td>
 
       <td className="cell-status">
         <span className={`status-pill ${deal.saleActive ? 'yes' : 'no'}`}>
           {deal.saleActive ? 'On sale' : 'No sale'}
         </span>
+        {deal.saleActive && deal.confidence && deal.confidence !== 'high' && (
+          <span
+            className={`confidence-badge ${deal.confidence}`}
+            title={`AI confidence: ${deal.confidence}`}
+          >
+            {deal.confidence === 'low' ? '!' : '~'}
+          </span>
+        )}
       </td>
 
       <EditableCell
@@ -82,7 +94,14 @@ export function DealRow({ deal, onUpdate, onConfirm, onDeny, onFilterCategory, o
       />
 
       <td className="cell-duration">
-        {deal.startTime && deal.endTime ? (
+        {deal.upcoming ? (
+          <>
+            <span className="upcoming-tag">Upcoming</span>
+            {deal.startTime && (
+              <div className="duration-range">{formatRange(deal.startTime, deal.endTime)}</div>
+            )}
+          </>
+        ) : deal.startTime && deal.endTime ? (
           <>
             <div className="duration-remaining">{formatDuration(deal.startTime, deal.endTime)}</div>
             <div className="duration-range">{formatRange(deal.startTime, deal.endTime)}</div>
