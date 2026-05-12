@@ -3,12 +3,13 @@
 ## Abstract
 
 This is a full-stack application that looks through pre-listed website for deals, sales, or offers.
-The HTML for the front-page of each website is acquired through cURL, and Claude.AI parses it for the required information.
+The HTML for the front-page of each website is parsed through jina, the AI reader. It is then grepped for keywords, and if one of those keywords is found- passed to Claude.AI (haiku 4.5) to parse it for the required information.
 Information is then presented to the user in the form of a spreadsheet, featured in a modern, attractive web application designed in react.
 Importantly, the application can quickly assemble a "report", a copy-able text snippet containing relevant information on selected deals, to be shared.
 
 ## Stack
 
+Jina for perliminary website parsing.
 Claude.AI web-searches for information-gathering
 PostgresSQL for databasing
 NodeJS for API
@@ -21,19 +22,22 @@ Railway or Google Cloud Run may be used later, but that's to be confirmed.
 
 First, currently-available data is inspected. There is no need to inspect a website for which it is already known that there is an active sale.
 Data stored for AI-use is also reviewed. Websites where there's indication of previous mistakes should be inspected with extra care.
-The front page of each listed website is acquired via cURL. Claude.AI parses each HTML document for the required information:
+The front page of each listed website is acquired via JINA, the AI reader, grep searched for specific keywords, and, if found, passed on to Claude.AI parses each given document for the required information:
 
 - Sale status (yes/no)
 - Sale event/occasion (name of holiday, etc)
 - sale duration (start time, end time, remaining time)
 
-Errors (cURL returning error, AI unable to parse HTML) should be flagged. An error should be outputted to a log accessible from the web-app.
+Important: Agent will avoid mistaking a "sales/deals" page for an ongoing sale event
+Important: Agent will exclude "welcome" deals, first purchase discounts, new membership discounts, etc. Only limited time sales are relevant data.
+
+Errors (Jina returning error, AI unable to parse HTML) should be flagged. An error should be outputted to a log accessible from the web-app.
 
 ## Data
 
 A User-defined list of website names, links, and each websites category must be saved in a failure-proof state, to be changed only by the user.
 
-The initial list will be supplied via CSV. Later additions will be made via the user interface.
+The initial list is imported from `initial-website-list.csv` Later additions will be made via the user interface.
 
 There is minimal need for long-term preservation of the data gathered by the AI. However, confirmed data on sites with an active sale should be kept in a stable and fail-proof state. There must be no risk of AI agent changing confirmed data.
 
@@ -43,28 +47,38 @@ If denied, data is stored for the AI agent's use, indicating to it that they've 
 
 ## User Interface
 
-### Confirm/deny
+### Confirm/deny buttons
 
 Users manually verify whether data is accurate. Roughly cell-size square buttons to the left of each spreadsheet row.
 
 ### Header buttons
 
-#### "Create Report" button
+#### "Export to Google Sheets" button
 
-**WIP FEATURE, pending design meeting**
+Red button
+Exports all sites with an active sale to a pre-defined google sheets document, alongside all up-to-date information about them.
+Additionally, this export will include a column detailing whether the data has been verified manually via the "confirm" button.
+"Denied" rows will not be exported.
 
-This button brings up a pop-up window containing a copy-able textbox. The textbox will feature condensed information from selected sites.
+In the export, user-verified data is always on top
 
 #### "Add" button
 
+White button
 For adding new websites. Opens a pop-up window with fields for "Name", "URL", and "Category"
 
-#### Search button
+#### Scan button
 
+red button
 A button to initiate a new search through the websites. Websites with **verified and relevant** information aren't searched.
+
+While a scan is active, a popup window will appear, showing a running log of the scan status for each site.
+It will also include a "time elapsed" timer, showing how long the scan has been going for
+At the bottom of the window, a "cancel scan" button, to cancel the ongoing scan and close the popup window.
 
 #### Filter button
 
+White button
 Brings out a popup window with multi-select checkboxes for "Events" and "Categories".
 The window features an "apply filter" Button at the bottom.
 Clicking it closes the window, and makes the spreadsheet display only items matching the filter criteria.
@@ -72,6 +86,7 @@ While a filter is active, the "remove filter" button is also visible.
 
 #### "Remove filter" Button
 
+white button
 This button Becomes visible when a filter is active. Clicking it removes all filters.
 
 ### The spreadsheet
