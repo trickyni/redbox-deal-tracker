@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { addLog, getSitesToScan, resetDeniedSites, upsertDealFromScan } from '../db/queries.js';
 import { fetchPageContent, hasSaleKeywords } from './crawler.js';
 import { parseHTML } from './parser.js';
+import { FatalScanError } from '../errors.js';
 
 const FETCH_CONCURRENCY = parseInt(process.env.FETCH_CONCURRENCY ?? '3');
 const AI_CONCURRENCY = parseInt(process.env.ANTHROPIC_CONCURRENCY ?? '2');
@@ -23,6 +24,7 @@ let _cancelRequested = false;
 let _currentSessionId: string | null = null;
 let _lastScan: Date | null = null;
 let _progress: { done: number; total: number } = { done: 0, total: 0 };
+let _fatalError: string | null = null;
 
 // Serialised gate: enforces MIN_CALL_GAP_MS between consecutive AI call starts.
 // Each acquireAiSlot() call chains onto the previous one, waits for the gap,
@@ -90,6 +92,7 @@ export function getScanStatus() {
     lastScan: _lastScan?.toISOString() ?? null,
     progress: _progress,
     sessionId: _currentSessionId,
+    fatalError: _fatalError,
   };
 }
 
@@ -110,6 +113,7 @@ export async function runScan(): Promise<void> {
   if (_running) return;
   _running = true;
   _cancelRequested = false;
+  _fatalError = null;
   _progress = { done: 0, total: 0 };
   _lastAiCallAt = 0;
   _aiGapChain = Promise.resolve();
@@ -162,6 +166,12 @@ export async function runScan(): Promise<void> {
         aiQueue.push({ site, content });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
+        if (err instanceof FatalScanError && !_fatalError) {
+          _fatalError = message;
+          _cancelRequested = true;
+          await addLog(sessionId, null, 'error', message);
+          aiQueue.close();
+        }
         await addLog(sessionId, site.id, 'error', `Failed: ${message}`);
         await upsertDealFromScan(site.id, {
           saleActive: false, event: null, startTime: null, endTime: null,
@@ -208,6 +218,12 @@ export async function runScan(): Promise<void> {
             );
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
+            if (err instanceof FatalScanError && !_fatalError) {
+              _fatalError = message;
+              _cancelRequested = true;
+              await addLog(sessionId, null, 'error', message);
+              aiQueue.close();
+            }
             await addLog(sessionId, task.site.id, 'error', `Failed: ${message}`);
             await upsertDealFromScan(task.site.id, {
               saleActive: false, event: null, startTime: null, endTime: null,
@@ -229,7 +245,9 @@ export async function runScan(): Promise<void> {
       `AI time: ${(sessionTotalDurationMs / 1000).toFixed(1)}s | ` +
       `~$${sessionTotalCostUsd.toFixed(4)}`,
     );
-    if (_cancelRequested) {
+    if (_fatalError) {
+      await addLog(sessionId, null, 'info', 'Scan stopped due to fatal error — completed results preserved');
+    } else if (_cancelRequested) {
       await addLog(sessionId, null, 'info', 'Scan cancelled by user');
     } else {
       _lastScan = new Date();

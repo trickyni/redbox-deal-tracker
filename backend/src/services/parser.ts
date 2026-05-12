@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import 'dotenv/config';
+import { FatalScanError } from '../errors.js';
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -109,14 +110,35 @@ export async function parseHTML(
   const userContent = `${deniedNote}${dateLine}\n\nContent from ${url}:\n\n${truncated}`;
 
   const t0 = Date.now();
-  const response = await client.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: 1024,
-    system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
-    tools: [SALE_TOOL],
-    tool_choice: { type: 'tool', name: 'report_sale_info' },
-    messages: [{ role: 'user', content: userContent }],
-  });
+  let response: Anthropic.Messages.Message;
+  try {
+    response = await client.messages.create({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 1024,
+      system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+      tools: [SALE_TOOL],
+      tool_choice: { type: 'tool', name: 'report_sale_info' },
+      messages: [{ role: 'user', content: userContent }],
+    });
+  } catch (err) {
+    if (err instanceof Anthropic.RateLimitError) {
+      const msg = (err.message ?? '').toLowerCase();
+      if (msg.includes('credit') || msg.includes('balance')) {
+        throw new FatalScanError('Claude API credits exhausted — top up at https://console.anthropic.com/settings/billing to resume scanning.');
+      }
+      throw new Error('Claude API rate limit reached — too many requests per minute.');
+    }
+    if (err instanceof Anthropic.AuthenticationError) {
+      throw new FatalScanError('Claude API key is invalid — check ANTHROPIC_API_KEY. Manage keys at https://console.anthropic.com/settings/keys.');
+    }
+    if (err instanceof Anthropic.InternalServerError) {
+      throw new Error('Claude API is temporarily overloaded — please try again later.');
+    }
+    if (err instanceof Anthropic.APIError) {
+      throw new Error(`Claude API error (HTTP ${err.status}): ${err.message}`);
+    }
+    throw err;
+  }
 
   const durationMs = Date.now() - t0;
   const toolUse = response.content.find(

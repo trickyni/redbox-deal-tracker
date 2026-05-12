@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { FatalScanError } from '../errors.js';
 
 const JINA_BASE = 'https://r.jina.ai';
 
@@ -40,15 +41,19 @@ export async function fetchPageContent(url: string): Promise<string> {
     });
 
     if (response.status === 429) {
-      if (attempt === MAX_RETRIES) throw new Error('Jina returned HTTP 429 (rate limited, retries exhausted)');
+      if (attempt === MAX_RETRIES) throw new Error('JINA rate limit reached — retries exhausted for this site.');
       const retryAfter = parseInt(response.headers.get('retry-after') ?? '0') * 1000;
       await sleep(retryAfter || backoff);
       backoff *= 2;
       continue;
     }
 
+    if (response.status === 402) {
+      throw new FatalScanError('JINA API quota exhausted — check your usage at https://jina.ai/api-dashboard/.');
+    }
+
     if (!response.ok) {
-      throw new Error(`Jina returned HTTP ${response.status}`);
+      throw new Error(`JINA returned HTTP ${response.status} — site could not be fetched.`);
     }
 
     const text = await response.text();
