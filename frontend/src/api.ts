@@ -38,7 +38,7 @@ export const api = {
 
   getScanStatus: () =>
     fetch(`${BASE}/scan/status`).then((r) =>
-      json<{ running: boolean; lastScan: string | null; progress: { done: number; total: number } }>(r),
+      json<{ running: boolean; lastScan: string | null; progress: { done: number; total: number }; fatalError: string | null }>(r),
     ),
 
   getScanLogs: () =>
