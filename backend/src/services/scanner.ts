@@ -23,6 +23,7 @@ let _running = false;
 let _cancelRequested = false;
 let _currentSessionId: string | null = null;
 let _lastScan: Date | null = null;
+let _lastScanDurationMs: number | null = null;
 let _progress: { done: number; total: number } = { done: 0, total: 0 };
 let _fatalError: string | null = null;
 
@@ -90,6 +91,7 @@ export function getScanStatus() {
   return {
     running: _running,
     lastScan: _lastScan?.toISOString() ?? null,
+    lastScanDurationMs: _lastScanDurationMs,
     progress: _progress,
     sessionId: _currentSessionId,
     fatalError: _fatalError,
@@ -120,6 +122,7 @@ export async function runScan(): Promise<void> {
 
   const sessionId = randomUUID();
   _currentSessionId = sessionId;
+  const _scanStartedAt = Date.now();
 
   try {
     await addLog(sessionId, null, 'info', 'Scan started');
@@ -251,6 +254,7 @@ export async function runScan(): Promise<void> {
       await addLog(sessionId, null, 'info', 'Scan cancelled by user');
     } else {
       _lastScan = new Date();
+      _lastScanDurationMs = Date.now() - _scanStartedAt;
       await addLog(sessionId, null, 'info', 'Scan complete');
     }
   } finally {

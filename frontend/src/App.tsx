@@ -20,14 +20,28 @@ export default function App() {
   const [filter, setFilter] = useState<FilterState>({ categories: new Set(), events: new Set() });
   const [modal, setModal] = useState<ModalKey>(null);
   const [scanning, setScanning] = useState(false);
+  const [lastScanDurationMs, setLastScanDurationMs] = useState<number | null>(null);
   const [exportState, setExportState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
 
   useEffect(() => {
-    api.getSites()
-      .then(setDeals)
-      .catch((e) => console.error('Failed to load sites:', e))
-      .finally(() => setLoading(false));
+    Promise.all([
+      api.getSites().catch((e) => { console.error('Failed to load sites:', e); return [] as Deal[]; }),
+      api.getScanStatus().catch(() => null),
+    ]).then(([sites, status]) => {
+      setDeals(sites);
+      if (status?.running) setScanning(true);
+      if (status?.lastScanDurationMs != null) setLastScanDurationMs(status.lastScanDurationMs);
+    }).finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (!scanning) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [scanning]);
 
   const allCategories = useMemo(
     () => Array.from(new Set(deals.map((d) => d.category))).sort(),
@@ -87,7 +101,13 @@ export default function App() {
 
   const handleScanComplete = () => {
     setScanning(false);
-    api.getSites().then(setDeals).catch(console.error);
+    Promise.all([
+      api.getSites().catch(console.error),
+      api.getScanStatus().catch(() => null),
+    ]).then(([sites, status]) => {
+      if (sites) setDeals(sites as Deal[]);
+      if (status?.lastScanDurationMs != null) setLastScanDurationMs(status.lastScanDurationMs);
+    });
   };
 
   const onAdd = ({ name, url, category }: { name: string; url: string; category: string }) => {
@@ -161,7 +181,7 @@ export default function App() {
     <>
     {topBar}
     <div className="app">
-      <Header />
+      <Header lastScanDurationMs={lastScanDurationMs} />
 
       {filterActive(filter) && (
         <div className="filter-bar">
