@@ -116,29 +116,32 @@ export async function addSite(
 export async function addSites(
   entries: Array<{ name: string; url: string; category: string }>,
 ): Promise<number> {
-  const client = await pool.connect();
   let inserted = 0;
-  try {
-    await client.query('BEGIN');
-    for (const { name, url, category } of entries) {
+  for (const { name, url, category } of entries) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
       const { rows } = await client.query(
         `INSERT INTO sites (name, url, category) VALUES ($1, $2, $3)
          ON CONFLICT (url) DO NOTHING RETURNING id`,
         [name, url, category],
       );
       if (rows.length) {
-        await client.query(`INSERT INTO deals (site_id) VALUES ($1)`, [rows[0].id]);
+        await client.query(
+          `INSERT INTO deals (site_id) VALUES ($1) ON CONFLICT (site_id) DO NOTHING`,
+          [rows[0].id],
+        );
         inserted++;
       }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
     }
-    await client.query('COMMIT');
-    return inserted;
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
   }
+  return inserted;
 }
 
 export async function updateDealManual(

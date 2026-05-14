@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { addLog, getSitesToScan, resetDeniedSites, upsertDealFromScan } from '../db/queries.js';
-import { fetchPageContent, hasSaleKeywords } from './crawler.js';
+import { closeBrowser, fetchPageContent, hasSaleKeywords, initBrowser, isJinaQuotaExhausted, resetJinaState } from './crawler.js';
 import { parseHTML } from './parser.js';
 import { FatalScanError } from '../errors.js';
 
@@ -95,6 +95,7 @@ export function getScanStatus() {
     progress: _progress,
     sessionId: _currentSessionId,
     fatalError: _fatalError,
+    jinaQuotaExhausted: isJinaQuotaExhausted(),
   };
 }
 
@@ -109,6 +110,7 @@ export function cancelScan() {
 interface AiTask {
   site: { id: string; url: string; denialNotes: string | null };
   content: string;
+  source: 'direct' | 'playwright' | 'jina';
 }
 
 export async function runScan(): Promise<void> {
@@ -119,6 +121,7 @@ export async function runScan(): Promise<void> {
   _progress = { done: 0, total: 0 };
   _lastAiCallAt = 0;
   _aiGapChain = Promise.resolve();
+  resetJinaState();
 
   const sessionId = randomUUID();
   _currentSessionId = sessionId;
@@ -126,6 +129,7 @@ export async function runScan(): Promise<void> {
 
   try {
     await addLog(sessionId, null, 'info', 'Scan started');
+    await initBrowser();
     await resetDeniedSites();
 
     const sites = await getSitesToScan();
@@ -146,16 +150,15 @@ export async function runScan(): Promise<void> {
     const aiQueue = new AsyncQueue<AiTask>();
 
     // ── Fetch pool ──────────────────────────────────────────────────────────
-    // Runs FETCH_CONCURRENCY Jina requests in parallel. Sites without sale
-    // keywords are resolved immediately; the rest are pushed to aiQueue.
+    // Runs FETCH_CONCURRENCY fetches in parallel (direct, falling back to Jina).
+    // Sites without sale keywords are resolved immediately; the rest are pushed to aiQueue.
     const fetchPool = withPool(sites, FETCH_CONCURRENCY, async (site) => {
       if (_cancelRequested) return;
       await addLog(sessionId, site.id, 'info', `Fetching ${site.url}`);
       try {
-        const content = await fetchPageContent(site.url);
-        if (!content.trim()) throw new Error('Empty response from site');
+        const { text, source } = await fetchPageContent(site.url);
 
-        const { found, matches } = hasSaleKeywords(content);
+        const { found, matches } = hasSaleKeywords(text);
         if (!found) {
           await upsertDealFromScan(site.id, {
             saleActive: false, event: null, startTime: null, endTime: null, status: 'unverified',
@@ -165,8 +168,9 @@ export async function runScan(): Promise<void> {
           return;
         }
 
-        await addLog(sessionId, site.id, 'info', `Sale keywords found: ${matches.slice(0, 4).join(', ')} — sending to AI`);
-        aiQueue.push({ site, content });
+        const viaNote = source === 'jina' ? ' — via jina' : source === 'playwright' ? ' — via playwright' : '';
+        await addLog(sessionId, site.id, 'info', `Sale keywords found: ${matches.slice(0, 4).join(', ')} — sending to AI${viaNote}`);
+        aiQueue.push({ site, content: text, source });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (err instanceof FatalScanError && !_fatalError) {
@@ -196,7 +200,7 @@ export async function runScan(): Promise<void> {
           await acquireAiSlot();
 
           try {
-            const result = await parseHTML(task.content, task.site.url, !!task.site.denialNotes);
+            const result = await parseHTML(task.content, task.site.url, !!task.site.denialNotes, task.source);
             await upsertDealFromScan(task.site.id, { ...result, status: 'unverified' });
             const resultMsg = result.saleActive
               ? result.event ? `Active sale detected: "${result.event}"` : 'Active sale detected'
@@ -254,6 +258,7 @@ export async function runScan(): Promise<void> {
       await addLog(sessionId, null, 'info', 'Scan complete');
     }
   } finally {
+    await closeBrowser();
     _running = false;
     _currentSessionId = null;
   }

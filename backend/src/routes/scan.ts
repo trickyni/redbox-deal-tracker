@@ -17,7 +17,8 @@ router.post('/', (_req, res) => {
   res.status(202).json({ message: 'Scan started' });
 });
 
-router.post('/cancel', (_req, res) => {
+router.post('/cancel', (req, res) => {
+  console.log('[cancel] requested from', req.headers['user-agent']?.slice(0, 40), req.ip);
   cancelScan();
   res.json({ message: 'Cancel requested' });
 });

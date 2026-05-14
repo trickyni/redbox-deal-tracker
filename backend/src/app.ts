@@ -8,7 +8,7 @@ import exportRouter from './routes/export.js';
 
 const app = express();
 
-app.use(cors({ origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:4173'] }));
+app.use(cors({ origin: /^http:\/\/localhost(:\d+)?$/ }));
 app.use(express.json());
 app.use(express.text({ type: 'text/csv' }));
 

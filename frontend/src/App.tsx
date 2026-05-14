@@ -22,6 +22,7 @@ export default function App() {
   const [scanning, setScanning] = useState(false);
   const [lastScanDurationMs, setLastScanDurationMs] = useState<number | null>(null);
   const [exportState, setExportState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [jinaQuotaExhausted, setJinaQuotaExhausted] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -31,6 +32,7 @@ export default function App() {
       setDeals(sites);
       if (status?.running) setScanning(true);
       if (status?.lastScanDurationMs != null) setLastScanDurationMs(status.lastScanDurationMs);
+      if (status?.jinaQuotaExhausted) setJinaQuotaExhausted(true);
     }).finally(() => setLoading(false));
   }, []);
 
@@ -107,6 +109,7 @@ export default function App() {
     ]).then(([sites, status]) => {
       if (sites) setDeals(sites as Deal[]);
       if (status?.lastScanDurationMs != null) setLastScanDurationMs(status.lastScanDurationMs);
+      if (status?.jinaQuotaExhausted) setJinaQuotaExhausted(true);
     });
   };
 
@@ -182,6 +185,12 @@ export default function App() {
     {topBar}
     <div className="app">
       <Header lastScanDurationMs={lastScanDurationMs} />
+
+      {jinaQuotaExhausted && (
+        <div className="jina-quota-banner">
+          Jina quota exhausted — sites blocked by Cloudflare will be skipped until the quota resets.
+        </div>
+      )}
 
       {filterActive(filter) && (
         <div className="filter-bar">

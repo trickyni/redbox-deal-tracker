@@ -82,10 +82,7 @@ export interface ParseResult {
   };
 }
 
-// Jina markdown is URL-heavy; observed ~1.5 chars/token vs 4 for plain text.
-// Truncate conservatively so the model stays inside budget.
 const MAX_CONTENT_TOKENS = parseInt(process.env.MAX_CONTENT_TOKENS ?? '8000');
-const MAX_CONTENT_CHARS = MAX_CONTENT_TOKENS * 1.5;
 
 function safeTimestamp(val: string | undefined): string | null {
   if (!val) return null;
@@ -98,7 +95,9 @@ export async function parseHTML(
   content: string,
   url: string,
   wasDenied = false,
+  source: 'direct' | 'playwright' | 'jina' = 'direct',
 ): Promise<ParseResult> {
+  const MAX_CONTENT_CHARS = MAX_CONTENT_TOKENS * (source === 'jina' ? 1.5 : 4);
   const truncated = content.length > MAX_CONTENT_CHARS
     ? content.slice(0, MAX_CONTENT_CHARS)
     : content;
