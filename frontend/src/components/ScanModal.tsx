@@ -97,7 +97,7 @@ export function ScanModal({ onClose }: Props) {
         )}
         {logs.map((entry) => (
           <div key={entry.id} className={`log-entry ${entry.level}`}>
-            <span className="log-source">{entry.siteName ?? 'system'}</span>
+            <span className="log-source">{entry.siteName ?? '—'}</span>
             {' — '}
             {entry.message}
           </div>

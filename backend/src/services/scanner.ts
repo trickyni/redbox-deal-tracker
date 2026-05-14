@@ -132,7 +132,7 @@ export async function runScan(): Promise<void> {
     _progress.total = sites.length;
     await addLog(
       sessionId, null, 'info',
-      `Scanning ${sites.length} site(s) — fetch ×${FETCH_CONCURRENCY}, AI ×${AI_CONCURRENCY}, gap ${MIN_CALL_GAP_MS}ms`,
+      `Scanning ${sites.length} site${sites.length !== 1 ? 's' : ''}`,
     );
 
     let sessionTotalInput = 0;
@@ -165,7 +165,7 @@ export async function runScan(): Promise<void> {
           return;
         }
 
-        await addLog(sessionId, site.id, 'info', `Keywords: ${matches.slice(0, 4).join(', ')} — queued for AI`);
+        await addLog(sessionId, site.id, 'info', `Sale keywords found: ${matches.slice(0, 4).join(', ')} — sending to AI`);
         aiQueue.push({ site, content });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -198,10 +198,10 @@ export async function runScan(): Promise<void> {
           try {
             const result = await parseHTML(task.content, task.site.url, !!task.site.denialNotes);
             await upsertDealFromScan(task.site.id, { ...result, status: 'unverified' });
-            await addLog(
-              sessionId, task.site.id, 'info',
-              `Done — sale_active=${result.saleActive}${result.event ? `, event="${result.event}"` : ''}`,
-            );
+            const resultMsg = result.saleActive
+              ? result.event ? `Active sale detected: "${result.event}"` : 'Active sale detected'
+              : 'No active sale found';
+            await addLog(sessionId, task.site.id, 'info', resultMsg);
             const u = result.usage;
             const callCost =
               u.inputTokens         * PRICE_INPUT_PER_TOK +
@@ -217,7 +217,7 @@ export async function runScan(): Promise<void> {
             sessionAiCalls++;
             await addLog(
               sessionId, task.site.id, 'info',
-              `Tokens — in: ${u.inputTokens}, out: ${u.outputTokens}, cache_create: ${u.cacheCreationTokens}, cache_read: ${u.cacheReadTokens} | ${result.durationMs}ms | ~$${callCost.toFixed(4)}`,
+              `Analyzed in ${result.durationMs}ms — ~$${callCost.toFixed(4)}`,
             );
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
@@ -242,11 +242,7 @@ export async function runScan(): Promise<void> {
 
     await addLog(
       sessionId, null, 'info',
-      `Session totals — ${sessionAiCalls} AI call(s) | ` +
-      `in: ${sessionTotalInput}, out: ${sessionTotalOutput}, ` +
-      `cache_create: ${sessionTotalCacheCreate}, cache_read: ${sessionTotalCacheRead} | ` +
-      `AI time: ${(sessionTotalDurationMs / 1000).toFixed(1)}s | ` +
-      `~$${sessionTotalCostUsd.toFixed(4)}`,
+      `${sessionAiCalls} site${sessionAiCalls !== 1 ? 's' : ''} analyzed — total AI cost ~$${sessionTotalCostUsd.toFixed(2)}`,
     );
     if (_fatalError) {
       await addLog(sessionId, null, 'info', 'Scan stopped due to fatal error — completed results preserved');
