@@ -48,3 +48,23 @@ export const Filter = () => (
     <path d="M2 3H12L8.5 7.5V11L5.5 12.5V7.5L2 3Z" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinejoin="round" />
   </svg>
 );
+
+export const Spinner = ({ size = 14 }: { size?: number }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 14 14"
+    aria-hidden
+    className="spinner"
+  >
+    <circle
+      cx="7" cy="7" r="5"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      fill="none"
+      strokeDasharray="22"
+      strokeDashoffset="8"
+      strokeLinecap="round"
+    />
+  </svg>
+);

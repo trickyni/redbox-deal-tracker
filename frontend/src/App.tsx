@@ -5,7 +5,7 @@ import { Header } from './components/Header';
 import { AddModal } from './components/AddModal';
 import { FilterModal } from './components/FilterModal';
 import { ScanModal } from './components/ScanModal';
-import { Filter, Plus, Search } from './components/icons';
+import { Filter, Plus, Search, Spinner } from './components/icons';
 import { filterActive, filterDeals, sortDeals } from './util/sortFilter';
 import { api } from './api';
 
@@ -145,7 +145,7 @@ export default function App() {
         <img src="/redbox-logo.png" alt="Redbox Parcel" className="top-bar-logo" />
         <nav className="top-bar-nav">
           <button className="btn primary" onClick={onSearch} disabled={scanning}>
-            <Search />
+            {scanning ? <Spinner /> : <Search />}
             <span>{scanning ? 'Scanning…' : 'Scan'}</span>
           </button>
           <button className="btn" onClick={() => setModal('filter')}>
@@ -162,6 +162,7 @@ export default function App() {
             <span>Add</span>
           </button>
           <button className="btn primary" onClick={onExportSheets} disabled={exportState === 'loading'}>
+            {exportState === 'loading' && <Spinner />}
             {exportLabel}
           </button>
         </nav>
@@ -173,8 +174,11 @@ export default function App() {
     return (
       <>
         {topBar}
-        <div className="app" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh', fontSize: '1.1rem', color: '#888' }}>
-          Loading…
+        <div className="app">
+          <div className="loading-screen">
+            <Spinner size={28} />
+            <span>Loading deals…</span>
+          </div>
         </div>
       </>
     );
