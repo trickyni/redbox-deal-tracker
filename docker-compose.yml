@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: redbox_deals
+      POSTGRES_USER: redbox
+      POSTGRES_PASSWORD: redbox
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U redbox -d redbox_deals"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://redbox:redbox@db:5432/redbox_deals
+      PORT: "3001"
+      PLAYWRIGHT_ENABLED: "true"
+
+volumes:
+  postgres_data:
